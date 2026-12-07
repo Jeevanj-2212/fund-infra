@@ -1,0 +1,63 @@
+# Fund Advisor — local infrastructure.
+#   docker compose up -d
+#
+# Postgres carries the pgvector extension because the vector index and the
+# relational data live in the same database: one datastore, one backup, one
+# transaction boundary. A dedicated vector database would be a second thing to
+# operate for no benefit at this size.
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: fund-postgres
+    environment:
+      POSTGRES_DB: ${DB_NAME:-fund_advisor}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    ports:
+      - '5433:5432'          # 5433 on the host: the old sentiment project owns 5432
+    volumes:
+      - fund-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-fund_advisor}']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.2-alpine
+    container_name: fund-redis
+    ports:
+      - '6380:6379'          # 6380: same reason
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  kafka:
+    image: apache/kafka:3.9.0
+    container_name: fund-kafka
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9094,CONTROLLER://0.0.0.0:9095
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9095
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # 3 partitions, not the default 1: a single partition means a second
+      # fund-worker instance receives nothing at all, however many you start.
+      KAFKA_NUM_PARTITIONS: 3
+    ports:
+      - '9094:9094'
+    restart: unless-stopped
+
+volumes:
+  fund-pgdata:
