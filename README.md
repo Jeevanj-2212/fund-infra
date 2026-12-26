@@ -8,13 +8,15 @@ docker compose up -d
 docker compose ps        # all three should be healthy
 ```
 
-| Service | Host port | Why not the default |
-|---|---|---|
-| Postgres 16 + pgvector | **5433** | 5432 is taken by the earlier sentiment project |
-| Redis 7.2 | **6380** | 6379 likewise |
-| Kafka 3.9 (KRaft) | **9094** | 9092 likewise |
+| Service | Host port |
+|---|---|
+| Postgres 16 + pgvector | 5432 |
+| Redis 7.2 | 6379 |
+| Kafka 3.9 (KRaft) | 9092 |
 
-Both services point at these ports in their `application.yml`.
+Standard ports. The earlier sentiment project used the same ones, so its containers must be
+stopped before this stack starts — `docker compose down` in that project, or stop them in Docker
+Desktop. Running both at once is not supported.
 
 ## Notes
 

@@ -15,7 +15,7 @@ services:
       POSTGRES_USER: ${DB_USER:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
     ports:
-      - '5433:5432'          # 5433 on the host: the old sentiment project owns 5432
+      - '5432:5432'
     volumes:
       - fund-pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -29,7 +29,7 @@ services:
     image: redis:7.2-alpine
     container_name: fund-redis
     ports:
-      - '6380:6379'          # 6380: same reason
+      - '6379:6379'
     healthcheck:
       test: ['CMD', 'redis-cli', 'ping']
       interval: 5s
@@ -43,11 +43,14 @@ services:
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9094,CONTROLLER://0.0.0.0:9095
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9094
+      # Empty host, not 0.0.0.0. The apache/kafka image derives advertised.listeners
+      # from listeners for any name not explicitly advertised - which includes
+      # CONTROLLER - and Kafka then rejects 0.0.0.0 as a nonroutable meta-address.
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9095
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
@@ -56,7 +59,7 @@ services:
       # fund-worker instance receives nothing at all, however many you start.
       KAFKA_NUM_PARTITIONS: 3
     ports:
-      - '9094:9094'
+      - '9092:9092'
     restart: unless-stopped
 
 volumes:
